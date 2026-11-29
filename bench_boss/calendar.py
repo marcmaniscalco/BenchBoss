@@ -34,6 +34,19 @@ _FETCH_RETRY_DELAY_SECONDS = 1
 _FETCH_TIMEOUT_SECONDS = 10
 _RETRYABLE_4XX_STATUS_CODES = (408, 429)
 
+# Some league-software hosts (e.g. hna.com) front their schedule/calendar
+# endpoints with bot protection that 403s plain `requests` calls — no
+# User-Agent at all is an easy signal to filter on — even though the same
+# URL loads fine in a real browser. A browser-shaped User-Agent/Accept
+# clears that without changing what's actually fetched or parsed.
+_FETCH_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "text/calendar,text/html,application/xhtml+xml,*/*;q=0.8",
+}
+
 
 @dataclass
 class CalendarEvent:
@@ -88,7 +101,9 @@ class WebCalReader:
         last_error: Exception
         for attempt in range(1, _FETCH_ATTEMPTS + 1):
             try:
-                response = requests.get(self.url, timeout=_FETCH_TIMEOUT_SECONDS)
+                response = requests.get(
+                    self.url, timeout=_FETCH_TIMEOUT_SECONDS, headers=_FETCH_HEADERS
+                )
                 response.raise_for_status()
                 if response.content:
                     return response.content

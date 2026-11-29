@@ -4,7 +4,12 @@ from unittest.mock import MagicMock, patch
 import pytest
 import requests
 
-from bench_boss.calendar import CalendarEvent, WebCalReader
+from bench_boss.calendar import (
+    _FETCH_HEADERS,
+    _FETCH_TIMEOUT_SECONDS,
+    CalendarEvent,
+    WebCalReader,
+)
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -209,6 +214,22 @@ class TestFetch:
             assert reader._fetch() == raw
         mock_get.assert_called_once()
         mock_sleep.assert_not_called()
+
+    def test_sends_browser_like_headers(self):
+        """Some hosts (e.g. hna.com) 403 requests with no User-Agent, even
+        though the same URL loads fine in a real browser."""
+        raw = make_ical([{"SUMMARY": "Event", "DTSTART": dt_str(future(1))}])
+        with patch(
+            "bench_boss.calendar.requests.get",
+            return_value=self._mock_response(raw),
+        ) as mock_get:
+            reader = WebCalReader("https://example.com/cal.ics")
+            reader._fetch()
+        mock_get.assert_called_once_with(
+            "https://example.com/cal.ics",
+            timeout=_FETCH_TIMEOUT_SECONDS,
+            headers=_FETCH_HEADERS,
+        )
 
     def test_retries_on_empty_body_then_succeeds(self):
         raw = make_ical([{"SUMMARY": "Event", "DTSTART": dt_str(future(1))}])
